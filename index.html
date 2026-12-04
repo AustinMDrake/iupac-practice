@@ -1194,6 +1194,13 @@ function cyclicName(mol) {
   if (unsat && pg === 'none' && unsat.locant === 1 && hasOtherLocant) add(withSubs(ringStem + 'ene'));
   if (unsat && pg !== 'none' && pgLocant != null) add(withSubs(unsat.locant + '-' + ringStem + 'en-' + pgLocant + '-' + pgNoLoc));
   if (unsat && unsat.locant === 1 && !hasOtherLocant) add(ringStem + '-1-ene', false);
+  // The suffix group on a ring is always C1, so its "1" may be left out when the ring also has a
+  // double bond ("3-methylcyclohex-2-enol", "2-cyclohexenone"), just as it may without one
+  // ("3-bromo-3-fluorocyclopentanol").
+  if (unsat && pg !== 'none' && pgLocant === 1) {
+    add(withSubs(ringStem + '-' + unsat.locant + '-en' + pgNoLoc));
+    add(withSubs(unsat.locant + '-' + ringStem + 'en' + pgNoLoc));
+  }
   let display = ringStem+unsatPart+pgPart; if (subPrefix) display=subPrefix+display;
   if (pg!=='none'&&pgLocant===1&&!unsat&&subs.length===0) display=ringStem+'an'+pgNoLoc;
   if (monoSub) display = subs[0].name + ringStem + 'ane';
@@ -1906,6 +1913,14 @@ function runStereoSelfTests() {
     ok(nr.canonical === 'bromocyclohexane' && nr.accepted.has(normalize('1-bromocyclohexane')), 'bromocyclohexane (' + nr.canonical + ')');
     const nce = getNameInfo({ cyclic:true, len:6, pg:'none', pgLocant:null, unsats:[{type:'ene',locant:1}], subs:[{name:'methyl',locant:1}] });
     ok(nce.accepted.has(normalize('1-methylcyclohexene')) && nce.accepted.has(normalize('1-methylcyclohex-1-ene')), '1-methylcyclohexene and 1-methylcyclohex-1-ene both accepted');
+
+    // the OH/C=O/NH2 on a ring is C1, so leaving out its "1" is accepted, with or without a ring C=C
+    const nbf = getNameInfo({ cyclic:true, len:5, pg:'alcohol', pgLocant:1, unsats:[], subs:[{name:'bromo',locant:3},{name:'fluoro',locant:3}] });
+    ok(['3-bromo-3-fluoro-cyclopentanol', '3-bromo-3-fluorocyclopentan-1-ol'].every(n => nbf.accepted.has(normalize(n))), 'ring OH: the "1" is optional (3-bromo-3-fluorocyclopentanol)');
+    const nen = getNameInfo({ cyclic:true, len:6, pg:'alcohol', pgLocant:1, unsats:[{type:'ene',locant:2}], subs:[{name:'methyl',locant:3}] });
+    ok(['3-methylcyclohex-2-enol', '3-methyl-2-cyclohexenol', '3-methylcyclohex-2-en-1-ol', '3-methyl-2-cyclohexen-1-ol'].every(n => nen.accepted.has(normalize(n))), 'ring OH with a ring C=C: the "1" is optional too');
+    const nek = getNameInfo({ cyclic:true, len:6, pg:'ketone', pgLocant:1, unsats:[{type:'ene',locant:2}], subs:[] });
+    ok(['cyclohex-2-enone', '2-cyclohexenone', 'cyclohex-2-en-1-one'].every(n => nek.accepted.has(normalize(n))), 'cyclohex-2-enone and 2-cyclohexenone accepted');
   } catch (e) { fail++; console.error('Stereo self-tests threw:', e); }
   console.log('Stereo self-tests: ' + pass + ' passed, ' + fail + ' failed.');
 }
