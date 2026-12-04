@@ -274,12 +274,12 @@
 // bug-report-relay/SETUP.md). Paste that script's web-app URL (it ends in /exec) between
 // the quotes to turn reporting ON. Leave it empty to keep reporting OFF: the button stays
 // hidden and the page never sends a report anywhere.
-const REPORT_ENDPOINT = '';
+const REPORT_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyYjPSB94B-5JrLje2r-XD1yR2Di6SLGYDwuWoGddwBZfxkfWzSuvfM-eC8ARDqlCbvDw/exec';
 // Shown only if a report can't be sent, so the person can email it instead.
 // (Split up so spam bots that scan GitHub don't harvest it.)
 const REPORT_EMAIL = 'a_drake3' + '@' + 'mail.fhsu.edu';
 // Change this date whenever you edit the page, so reports say which version someone had.
-const TOOL_VERSION = '2026-12-03';
+const TOOL_VERSION = '2026-12-04';
 
 // Keep the last few page errors so a report can include them (people can't open the console).
 const recentErrors = [];
