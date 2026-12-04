@@ -29,6 +29,8 @@
     --smiles: #6b7280;
     --code-text: #334155;
     --code-bg: #f1f5f9;
+    --nm-mark-bg: #fcd34d;
+    --nm-mark-text: #78350f;
   }
   [data-theme="dark"] {
     color-scheme: dark;
@@ -52,6 +54,8 @@
     --smiles: #948d7f;
     --code-text: #ccbeaa;
     --code-bg: #0e0a06;
+    --nm-mark-bg: #7a6200;
+    --nm-mark-text: #fff3c4;
   }
   body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 820px; margin: 1.5rem auto; padding: 0 1rem; color: var(--text); background: var(--bg); }
   h1 { text-align: center; font-family: "Palatino", "Times New Roman", sans-serif; margin: 0.5rem 0 1rem; text-shadow: 0.5px 0.5px var(--shadow-light), 1px 1px var(--shadow-light), 1.5px 1.5px var(--shadow-light), 2px 2px var(--shadow-light), 2.5px 2.5px var(--shadow-dark); }
@@ -70,6 +74,7 @@
   .opts-deriv .deriv-panel { width: 100%; }
   .opts-deriv .deriv-panel > summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; margin: 0.1rem 0 0.1rem 1.45rem; }
   .opts-deriv .deriv-panel .opts { margin-top: 0.35rem; padding-left: 1.45rem; }
+  .panel [hidden] { display: none !important; }
   .opts input[type="checkbox"], .opts-all input[type="checkbox"], .opts-deriv input[type="checkbox"] { accent-color: #662549; width: 1rem; height: 1rem; cursor: pointer; }
   button { background: #1d1a39; color: white; border: none; padding: 0.6rem 1.1rem; border-radius: 8px; cursor: pointer; font-size: 0.95rem; font-weight: 600; }
   button.secondary { background: hsl(27, 5%, 30%); }
@@ -88,6 +93,9 @@
   .feedback.wrong { background: var(--feedback-wrong-bg); color: var(--feedback-wrong-text); }
   .feedback.info { background: var(--feedback-info-bg); color: var(--feedback-info-text); }
   .feedback small { display: block; font-weight: 400; margin-top: 0.35rem; font-size: 0.9rem; opacity: 0.85; }
+  .feedback small.near-miss { opacity: 1; }
+  .nm-typed { display: block; margin-top: 0.25rem; font-family: ui-monospace, "Cascadia Code", "SF Mono", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .nm-typed mark { background: var(--nm-mark-bg); color: var(--nm-mark-text); border-radius: 3px; padding: 0 1px; font-weight: 700; }
   .score { text-align: center; font-size: 1.05rem; margin: 0.5rem 0; color: var(--muted); }
   .score strong { color: var(--muted-strong); }
   .controls { display: flex; gap: 0.5rem; justify-content: center; margin-top: 0.75rem; flex-wrap: wrap; }
@@ -147,11 +155,19 @@
   </button>
 </div>
 
-<h2>Hello weary Ochem traveler. Welcome to the IUPAC Nomenclature Practice molecule generator! This app generates a line drawing of a molecule with various functional groups when you click on "New Molecule." Select what functional groups you want to quiz yourself on with the toggle boxes below, then click on "Submit" to see the preferred IUPAC name. Happy studying!</h2>
+<h2>Hello weary Ochem traveler. Welcome to the IUPAC Nomenclature Practice molecule generator! This app generates a line drawing of a molecule with various functional groups when you click on "New Molecule." Pick your course and select the functional groups you want to quiz yourself on with the toggle boxes below, then click on "Submit" to see the preferred IUPAC name. Happy studying!</h2>
 
 <hr>
 
 <div id="FG Toggles" class="panel">
+  <div class="opts-complexity">
+    <label for="opt-course"><strong>Course:</strong></label>
+    <select id="opt-course">
+      <option value="orgo1" selected>Organic Chemistry 1</option>
+      <option value="orgo2">Organic Chemistry 2</option>
+    </select>
+    <span class="complexity-hint" id="courseHint" aria-live="polite">alkanes, rings, halogens, alcohols, alkenes and alkynes</span>
+  </div>
   <div class="opts-complexity">
     <label for="opt-complexity"><strong>Complexity:</strong></label>
     <select id="opt-complexity">
@@ -477,6 +493,9 @@ function generateAcyclic(pg, opt, profile) {
   const maxSubs = (pg === 'anhydride') ? 0 : Math.min(profile.subMax, Math.max(0, len - 2));
   const numSubs = randInt(Math.min(profile.subMin, maxSubs), maxSubs);
   const usedPositions = {};
+  // The OH/NH2 carbon already carries one group, so it can take only one more (no 5-bond carbons).
+  if (pg === 'alcohol' || pg === 'amine') usedPositions[pgLocant] = 1;
+  const onEneCarbon = (pos) => unsats.some(u => u.type === 'ene' && (pos === u.locant || pos === u.locant + 1));
 
   for (let i = 0; i < numSubs; i++) {
     const name = pick(subPool);
@@ -510,6 +529,7 @@ function generateAcyclic(pg, opt, profile) {
       if (C1_GROUPS.includes(pg) && pos === 1) continue;
       if (pg === 'enamine' && unsats.some(u => pos === u.locant || pos === u.locant + 1)) continue;
       if (unsats.some(u => u.type === 'yne' && (pos === u.locant || pos === u.locant + 1))) continue;
+      if (onEneCarbon(pos) && (usedPositions[pos] || 0) >= 1) continue;
       if ((usedPositions[pos] || 0) >= 2) continue;
       usedPositions[pos] = (usedPositions[pos] || 0) + 1;
       subs.push({ name, locant: pos });
@@ -525,6 +545,7 @@ function generateAcyclic(pg, opt, profile) {
       if (C1_GROUPS.includes(pg) && pos === 1) continue;
       if (pg === 'enamine' && unsats.some(u => pos === u.locant || pos === u.locant + 1)) continue;
       if (unsats.some(u => u.type === 'yne' && (pos === u.locant || pos === u.locant + 1))) continue;
+      if (onEneCarbon(pos) && (usedPositions[pos] || 0) >= 1) continue;
       if ((usedPositions[pos] || 0) >= 2) continue;
       usedPositions[pos] = (usedPositions[pos] || 0) + 1;
       subs.push({ name, locant: pos });
@@ -580,6 +601,8 @@ function generateCyclic(pg, opt, profile) {
   const ringSubCap = Math.min(profile.ringSubMax, len);
   const numSubs = randInt(Math.min(profile.ringSubMin, ringSubCap), ringSubCap);
   const usedPositions = {};
+  // The ring carbon holding OH/NH2 already has one group, so it can take only one more.
+  if (pg === 'alcohol' || pg === 'amine') usedPositions[pgLocant] = 1;
 
   for (let i = 0; i < numSubs; i++) {
     const name = pick(subPool);
@@ -669,6 +692,7 @@ function acyclicSmiles(mol, stereo) {
   const pg = mol.pg === 'enamine' ? 'amine' : mol.pg;
   const tagByLocant = stereo ? stereo.tagByLocant : {};
   const slashByPos  = stereo ? stereo.slashByPos  : {};
+  const branchSlash = (stereo && stereo.branchSlash) || {};   // slash on the first branch of a chain-end C=C carbon
   const bondBefore = (i) => {
     if (slashByPos[i]) return slashByPos[i];
     for (const u of unsats) { if (u.locant === i - 1) return u.type === 'ene' ? '=' : '#'; }
@@ -698,7 +722,10 @@ function acyclicSmiles(mol, stereo) {
   else if (pg==='aldehyde') { if (len===1) return 'C=O'; head='O=C'; startIdx=2; }
   else if (pg==='nitrile')  { if (len===1) return 'C#N'; head='N#C'; startIdx=2; }
   let body = '';
-  for (let i = startIdx; i <= len; i++) { body += bondBefore(i)+atomToken(i); for (const b of branches[i]) body+='('+b+')'; }
+  for (let i = startIdx; i <= len; i++) {
+    body += bondBefore(i)+atomToken(i);
+    branches[i].forEach((b, k) => { body += '(' + (k === 0 && branchSlash[i] ? branchSlash[i] : '') + b + ')'; });
+  }
   return head + body;
 }
 
@@ -817,17 +844,35 @@ function cipNode(graph, atomIdx, parentIdx, parentOrder, path, depth) {
   return node;
 }
 
-// Compare two digraph nodes. >0 if a outranks b, <0 if b outranks a, 0 if identical.
+// Compare two digraph nodes by CIP rule 1a. >0 if a outranks b, <0 if b outranks a, 0 if they
+// can't be told apart. The digraph is explored sphere by sphere (breadth first): first the two atoms
+// themselves, then the SETS of atoms one bond further out, then the next sphere, always taking the
+// sets in order of the branches' precedence. (Comparing one branch all the way down before looking at
+// the rest of its sphere is wrong: it ranked a propyl group above a vinyl group.)
+const CIP_PHANTOM = { z: 0, kids: [] };
+function cipSortedKids(node) {
+  if (!node.sortedKids) {
+    const kids = node.kids.slice().sort((x, y) => cipCompare(y, x));        // highest precedence first
+    while (kids.length < 3) kids.push(CIP_PHANTOM);   // lone pairs, duplicate atoms' substituents: phantom atoms (z = 0)
+    node.sortedKids = kids;
+  }
+  return node.sortedKids;
+}
 function cipCompare(a, b) {
   if (a.z !== b.z) return a.z - b.z;
-  const ca = a.kids.slice().sort(cipCompare).reverse();
-  const cb = b.kids.slice().sort(cipCompare).reverse();
-  const n = Math.max(ca.length, cb.length);
-  for (let i = 0; i < n; i++) {
-    if (ca[i] === undefined) return -1;   // fewer substituents -> treated as phantom (z=0) -> lower
-    if (cb[i] === undefined) return 1;
-    const c = cipCompare(ca[i], cb[i]);
-    if (c !== 0) return c;
+  let frontA = [a], frontB = [b];
+  while (frontA.length || frontB.length) {
+    const setsA = frontA.map(cipSortedKids), setsB = frontB.map(cipSortedKids);
+    for (let i = 0; i < Math.max(setsA.length, setsB.length); i++) {
+      const sa = setsA[i] || [], sb = setsB[i] || [];
+      for (let j = 0; j < Math.max(sa.length, sb.length); j++) {
+        const za = sa[j] ? sa[j].z : 0, zb = sb[j] ? sb[j].z : 0;
+        if (za !== zb) return za - zb;
+      }
+    }
+    // Everything so far matched, so both sides have real atoms in the same places: go one sphere out.
+    frontA = [].concat(...setsA).filter(n => n.z > 0);
+    frontB = [].concat(...setsB).filter(n => n.z > 0);
   }
   return 0;
 }
@@ -911,22 +956,41 @@ function eneSideHigher(mol, graph, centerLoc, partnerLoc, refAtom) {
 // matches the answer). Returns { graph, tagByLocant, slashByPos, descriptors:[{locant,label}] }.
 function computeStereoAcyclic(mol, opt) {
   const graph = buildGraph(mol);
-  const tagByLocant = {}, slashByPos = {}, descriptors = [];
+  const tagByLocant = {}, slashByPos = {}, branchSlash = {}, descriptors = [];
   const multiBondBefore = (p) => mol.unsats.some(u => u.locant === p - 1);
+  const flip = (s) => (s === '/' ? '\\' : '/');
+
+  // Each side of a double bond gets one directional bond ("/" or "\") in the SMILES. A side uses the
+  // chain bond next to it when there is one (slashByPos: the bond written just before that chain atom).
+  // At the end of the chain it uses the bond to the first branch on the end carbon instead
+  // (branchSlash, e.g. C(/Br)=C/C), which is how 1-bromoprop-1-ene gets its E/Z.
+  const side = (endLoc, nextLoc, isLeft) => {
+    if (nextLoc >= 1 && nextLoc <= mol.len) {
+      const slot = isLeft ? endLoc : nextLoc;                        // chain bond before atom `slot`
+      if (multiBondBefore(slot)) return null;                        // directional bonds must be single
+      return { atom: graph.chainIdx[nextLoc], get: () => slashByPos[slot], set: (s) => { slashByPos[slot] = s; }, eff: (s) => s };
+    }
+    const first = branchAtomsWO(graph, endLoc)[0];
+    if (first == null || bondOrderTo(graph, graph.chainIdx[endLoc], first) !== 1) return null;
+    // A branch is written after its carbon, so on the left end its slash reads the opposite way
+    // round to a bond written before the carbon (C(/Br)=C is the same as Br\C=C).
+    return { atom: first, get: () => branchSlash[endLoc], set: (s) => { branchSlash[endLoc] = s; }, eff: (s) => (isLeft ? flip(s) : s) };
+  };
 
   if (opt.alkene) {
     for (const u of mol.unsats) {
       if (u.type !== 'ene') continue;
       const L = u.locant;
-      if (L < 2 || L > mol.len - 2) continue;                        // need chain references C(L-1),C(L+2)
-      if (multiBondBefore(L) || multiBondBefore(L + 2)) continue;     // slash bonds must be single
-      if (slashByPos[L] || slashByPos[L + 2]) continue;               // and not already used by another ene
-      const hpA = eneSideHigher(mol, graph, L,     L + 1, graph.chainIdx[L - 1]);
-      const hpB = eneSideHigher(mol, graph, L + 1, L,     graph.chainIdx[L + 2]);
+      const left = side(L, L - 1, true), right = side(L + 1, L + 2, false);
+      if (!left || !right) continue;
+      const hpA = eneSideHigher(mol, graph, L,     L + 1, left.atom);
+      const hpB = eneSideHigher(mol, graph, L + 1, L,     right.atom);
       if (hpA == null || hpB == null) continue;                       // not stereogenic
-      const s1 = '/', s2 = (Math.random() < 0.5 ? '/' : '\\');
-      slashByPos[L] = s1; slashByPos[L + 2] = s2;
-      descriptors.push({ locant: L, label: ezLabel(hpA, hpB, s1, s2) });
+      // In a conjugated diene (C=C-C=C) the single bond between the double bonds is shared, so a
+      // slash already put there for the other double bond is reused rather than skipping this one.
+      const s1 = left.get() || '/', s2 = right.get() || (Math.random() < 0.5 ? '/' : '\\');
+      left.set(s1); right.set(s2);
+      descriptors.push({ locant: L, label: ezLabel(hpA, hpB, left.eff(s1), right.eff(s2)) });
     }
   }
 
@@ -941,7 +1005,7 @@ function computeStereoAcyclic(mol, opt) {
   }
 
   descriptors.sort((a, b) => a.locant - b.locant);
-  return { graph, tagByLocant, slashByPos, descriptors };
+  return { graph, tagByLocant, slashByPos, branchSlash, descriptors };
 }
 
 // Format the stereodescriptor prefix, e.g. [{locant:2,label:'E'},{locant:4,label:'R'}] -> "(2E,4R)-".
@@ -983,7 +1047,13 @@ function applyStereoToName(info, descriptors, mol) {
     canonical = pfxDisp + info.canonical;
     for (const a of info.accepted) for (const pv of pfxVars) accepted.add(pv + a);
   }
-  return { canonical, accepted };
+  const withPrefix = (f) => {
+    if (mol.pg !== 'ester') return pfxDisp + f;
+    const sp = f.indexOf(' ');
+    return f.slice(0, sp + 1) + pfxDisp + f.slice(sp + 1);
+  };
+  const shown = (info.shown || []).map(withPrefix);
+  return { canonical, accepted, shown };
 }
 
 /* -------------------- Naming -------------------- */
@@ -1003,8 +1073,9 @@ function buildUnsatInfo(unsats, len) {
   const enes = unsats.filter(u => u.type === 'ene').sort((a, b) => a.locant - b.locant);
   const ynes = unsats.filter(u => u.type === 'yne').sort((a, b) => a.locant - b.locant);
   if (enes.length === 2 && ynes.length === 0) {
+    // "hepta-2,4-diene", not "hept-2,4-diene": the stem keeps its "a" before "di" (buta-1,3-diene).
     const locs = enes.map(u => u.locant);
-    return { modern: len >= 3 ? `-${locs.join(',')}-dien` : 'dien', base: 'dien', locs, count: 2, type: 'diene' };
+    return { modern: len >= 3 ? `a-${locs.join(',')}-dien` : 'adien', base: 'adien', locs, count: 2, type: 'diene' };
   }
   if (enes.length === 1 && ynes.length === 1) {
     const [eLoc, yLoc] = [enes[0].locant, ynes[0].locant];
@@ -1042,21 +1113,28 @@ function acyclicName(mol) {
     case 'amine':    modernSuffix = (len >= 3 ? pgLocStr() : '') + 'amine'; break;
   }
   const subPrefix = buildSubstituentPrefix(subs);
+  // A name part that starts with a locant needs a hyphen after the substituents ("3-bromo-1-cyclopentanol").
+  const withSubs = (rest) => subPrefix ? subPrefix + (/^\d/.test(rest) ? '-' : '') + rest : rest;
   let modern = stem + ui.modern + modernSuffix;
   if (subPrefix) modern = subPrefix + modern;
   if (pg === 'ester') modern = esterAlkyl + ' ' + modern;
 
   const accepted = new Set();
+  const shown = [];   // the same names as typed, for the "Other accepted forms" list
   const norm = (s) => s.toLowerCase().replace(/[\s\-,()\[\]]/g, '').replace(/[–—]/g, '');
-  const add = (name) => accepted.add(norm(name));
+  // show=false: a lenient spelling that is accepted but not worth teaching in "Other accepted forms".
+  const add = (name, show = true) => {
+    const k = norm(name); accepted.add(k);
+    if (show && !shown.some(f => norm(f) === k)) shown.push(name);
+  };
   add(modern);
 
   // V2: classical pg locant prefixed
   if ((pg==='ketone'||pg==='alcohol'||pg==='amine'||pg==='imine') && pgLocant!=null && len>=3) {
-    let nm = pgLocant+'-'+stem+ui.modern+pgBase(); if (subPrefix) nm=subPrefix+nm; add(nm);
+    let nm = pgLocant+'-'+stem+ui.modern+pgBase(); nm=withSubs(nm); add(nm, ui.count === 0);
   }
-  // V3: classical unsat locant prefixed (single)
-  if (ui.count === 1 && len >= 3) {
+  // V3: classical unsat locant(s) prefixed: 2-pentene, and for dienes 2,4-heptadiene
+  if ((ui.count === 1 || ui.type === 'diene') && len >= 3) {
     const showPg = pgLocant != null && len >= 3;
     const pSuffix = (() => { switch(pg) {
       case 'none': return 'e'; case 'acid': return 'oic acid'; case 'ester': return 'oate';
@@ -1067,15 +1145,15 @@ function acyclicName(mol) {
       case 'alcohol': return (showPg?'-'+pgLocant+'-':'')+'ol';
       case 'amine': return (showPg?'-'+pgLocant+'-':'')+'amine';
     }})();
-    let nm = ui.locs[0]+'-'+stem+ui.base+pSuffix; if (subPrefix) nm=subPrefix+nm; if (pg==='ester') nm=esterAlkyl+' '+nm; add(nm);
+    let nm = ui.locs.join(',')+'-'+stem+ui.base+pSuffix; nm=withSubs(nm); if (pg==='ester') nm=esterAlkyl+' '+nm; add(nm);
   }
   // V4: both locants prefixed
   if (ui.count===1 && len>=3 && (pg==='ketone'||pg==='alcohol'||pg==='amine'||pg==='imine') && pgLocant!=null) {
     for (const pfx of [ui.locs[0]+'-'+pgLocant+'-', pgLocant+'-'+ui.locs[0]+'-']) {
-      let nm = pfx+stem+ui.base+pgBase(); if (subPrefix) nm=subPrefix+nm; add(nm);
+      let nm = pfx+stem+ui.base+pgBase(); nm=withSubs(nm); add(nm, false);
     }
   }
-  return { canonical: modern, accepted };
+  return { canonical: modern, accepted, shown };
 }
 
 function cyclicName(mol) {
@@ -1083,6 +1161,8 @@ function cyclicName(mol) {
   const unsat = unsats && unsats.length > 0 ? unsats[0] : null;
   const ringStem = 'cyclo' + STEMS[len];
   const subPrefix = buildSubstituentPrefix(subs);
+  // A name part that starts with a locant needs a hyphen after the substituents ("3-bromo-1-cyclopentanol").
+  const withSubs = (rest) => subPrefix ? subPrefix + (/^\d/.test(rest) ? '-' : '') + rest : rest;
   const hasOtherLocant = subs.length > 0 || pg !== 'none';
   const unsatPart = unsat ? (hasOtherLocant ? '-'+unsat.locant+'-en' : 'en') : 'an';
   let pgPart, pgNoLoc;
@@ -1093,17 +1173,31 @@ function cyclicName(mol) {
     case 'amine':   pgPart='-'+pgLocant+'-amine';    pgNoLoc='amine'; break;
   }
   const accepted = new Set();
+  const shown = [];   // the same names as typed, for the "Other accepted forms" list
   const norm = (s) => s.toLowerCase().replace(/[\s\-,()\[\]]/g,'').replace(/[–—]/g,'');
-  const add = (n) => accepted.add(norm(n));
+  const add = (n, show = true) => {
+    const k = norm(n); accepted.add(k);
+    if (show && !shown.some(f => norm(f) === k)) shown.push(n);
+  };
   const mk = (n) => { let r=ringStem+unsatPart+pgPart; if (n) r=n+r; return r; };
-  add(mk(subPrefix));
-  if (pg!=='none'&&pgLocant===1&&!unsat) { let n=ringStem+'an'+pgNoLoc; if (subPrefix) n=subPrefix+n; add(n); }
-  if (unsat) { let pfx=unsat.locant+(pg!=='none'&&pgLocant!=null?'-'+pgLocant:'')+'-'; let n=pfx+ringStem+'en'+pgNoLoc; if (subPrefix) n=subPrefix+n; add(n); }
-  if (!unsat&&pg!=='none'&&pgLocant!=null) { let n=pgLocant+'-'+ringStem+'an'+pgNoLoc; if (subPrefix) n=subPrefix+n; add(n); }
-  if (unsat&&unsat.locant===1&&!hasOtherLocant) { let n=ringStem+'en'+(pg==='none'?'e':pgNoLoc); if (subPrefix) n=subPrefix+n; add(n); }
+  // One substituent on an otherwise plain ring takes no locant: "bromocyclohexane" (the IUPAC name, and
+  // the textbooks'); "1-bromocyclohexane" is still accepted.
+  const monoSub = pg === 'none' && !unsat && subs.length === 1;
+  add(mk(subPrefix), !monoSub);
+  if (monoSub) add(subs[0].name + ringStem + 'ane');
+  if (pg!=='none'&&pgLocant===1&&!unsat) { let n=ringStem+'an'+pgNoLoc; n=withSubs(n); add(n); }
+  if (unsat) { let pfx=unsat.locant+(pg!=='none'&&pgLocant!=null?'-'+pgLocant:'')+'-'; let n=pfx+ringStem+'en'+pgNoLoc; n=withSubs(n); add(n, !(pg!=='none'&&pgLocant!=null)); }
+  if (!unsat&&pg!=='none'&&pgLocant!=null) { let n=pgLocant+'-'+ringStem+'an'+pgNoLoc; n=withSubs(n); add(n); }
+  if (unsat&&unsat.locant===1&&!hasOtherLocant) { let n=ringStem+'en'+(pg==='none'?'e':pgNoLoc); n=withSubs(n); add(n); }
+  // Textbook spellings of ring alkenes: the double bond's locant left out because it is always C1=C2
+  // ("1-methylcyclohexene", McMurry), or written in front in the older style ("2-cyclohexen-1-ol").
+  if (unsat && pg === 'none' && unsat.locant === 1 && hasOtherLocant) add(withSubs(ringStem + 'ene'));
+  if (unsat && pg !== 'none' && pgLocant != null) add(withSubs(unsat.locant + '-' + ringStem + 'en-' + pgLocant + '-' + pgNoLoc));
+  if (unsat && unsat.locant === 1 && !hasOtherLocant) add(ringStem + '-1-ene', false);
   let display = ringStem+unsatPart+pgPart; if (subPrefix) display=subPrefix+display;
   if (pg!=='none'&&pgLocant===1&&!unsat&&subs.length===0) display=ringStem+'an'+pgNoLoc;
-  return { canonical: display, accepted };
+  if (monoSub) display = subs[0].name + ringStem + 'ane';
+  return { canonical: display, accepted, shown };
 }
 
 function getNameInfo(mol) { return mol.cyclic ? cyclicName(mol) : acyclicName(mol); }
@@ -1126,24 +1220,36 @@ let currentSmiles = '';
 let currentOptions = null;
 let lastAttempt = null;   // { typed, result } for the molecule on screen
 
+// Course picker. "Organic Chemistry 1" offers only the groups on the Orgo 1 syllabus (FHSU CHEM 340:
+// alkanes, cycloalkanes, alkyl halides, alcohols, alkenes and alkynes, with E/Z and R/S);
+// "Organic Chemistry 2" offers every group. A group the chosen course hides is never generated.
+const ORGO1_GROUP_IDS = ['opt-alcohol', 'opt-alkene', 'opt-alkyne', 'opt-ring', 'opt-halogen'];
+function selectedCourse() {
+  const el = document.getElementById('opt-course');
+  return el && el.value === 'orgo2' ? 'orgo2' : 'orgo1';
+}
+function groupAllowed(id) { return selectedCourse() === 'orgo2' || ORGO1_GROUP_IDS.includes(id); }
+
 function getOptions() {
+  const on = (id) => document.getElementById(id).checked && groupAllowed(id);
   return {
-    acid:         document.getElementById('opt-acid').checked,
-    ester:        document.getElementById('opt-ester').checked,
-    acidchloride: document.getElementById('opt-acidchloride').checked,
-    anhydride:    document.getElementById('opt-anhydride').checked,
-    amide:        document.getElementById('opt-amide').checked,
-    imine:        document.getElementById('opt-imine').checked,
-    enamine:      document.getElementById('opt-enamine').checked,
-    nitrile:  document.getElementById('opt-nitrile').checked,
-    aldehyde: document.getElementById('opt-aldehyde').checked,
-    ketone:   document.getElementById('opt-ketone').checked,
-    alcohol:  document.getElementById('opt-alcohol').checked,
-    amine:    document.getElementById('opt-amine').checked,
-    alkene:   document.getElementById('opt-alkene').checked,
-    alkyne:   document.getElementById('opt-alkyne').checked,
-    ring:     document.getElementById('opt-ring').checked,
-    halogen:  document.getElementById('opt-halogen').checked,
+    course:       selectedCourse(),
+    acid:         on('opt-acid'),
+    ester:        on('opt-ester'),
+    acidchloride: on('opt-acidchloride'),
+    anhydride:    on('opt-anhydride'),
+    amide:        on('opt-amide'),
+    imine:        on('opt-imine'),
+    enamine:      on('opt-enamine'),
+    nitrile:  on('opt-nitrile'),
+    aldehyde: on('opt-aldehyde'),
+    ketone:   on('opt-ketone'),
+    alcohol:  on('opt-alcohol'),
+    amine:    on('opt-amine'),
+    alkene:   on('opt-alkene'),
+    alkyne:   on('opt-alkyne'),
+    ring:     on('opt-ring'),
+    halogen:  on('opt-halogen'),
     config:   document.getElementById('opt-config').checked,
     complexity: document.getElementById('opt-complexity').value
   };
@@ -1182,25 +1288,32 @@ function renderMolecule(smiles) {
   } catch (e) { box.innerHTML = fallback; }
 }
 
+// Build one practice problem from the given options: { mol, info, smiles, stereo }, or null if none
+// came out valid in 40 tries. Kept free of page updates so it can be tested on its own.
+function makeProblem(opt) {
+  const wantStereo = opt.alkene || opt.config;
+  for (let tries = 0; tries < 40; tries++) {
+    const mol = generateMolecule(opt);
+    let info = getNameInfo(mol);
+    if (!info || !info.canonical) continue;
+    let stereo = null;
+    if (!mol.cyclic && wantStereo) {
+      stereo = computeStereoAcyclic(mol, opt);
+      // bias the first ~25 tries toward molecules that actually exercise the stereo features
+      if (stereo.descriptors.length === 0 && tries < 25) continue;
+      if (stereo.descriptors.length) info = applyStereoToName(info, stereo.descriptors, mol);
+    }
+    const smiles = moleculeToSmiles(mol, stereo);
+    if (smilesLooksValid(smiles)) return { mol, info, smiles, stereo };
+  }
+  return null;
+}
+
 function newMolecule() {
   let mol, smiles, info, chosen = false;
   try {
-    const opt = getOptions();
-    const wantStereo = opt.alkene || opt.config;
-    for (let tries = 0; tries < 40; tries++) {
-      mol = generateMolecule(opt);
-      info = getNameInfo(mol);
-      if (!info || !info.canonical) continue;
-      let stereo = null;
-      if (!mol.cyclic && wantStereo) {
-        stereo = computeStereoAcyclic(mol, opt);
-        // bias the first ~25 tries toward molecules that actually exercise the stereo features
-        if (stereo.descriptors.length === 0 && tries < 25) continue;
-        if (stereo.descriptors.length) info = applyStereoToName(info, stereo.descriptors, mol);
-      }
-      smiles = moleculeToSmiles(mol, stereo);
-      if (smilesLooksValid(smiles)) { chosen = true; break; }
-    }
+    const p = makeProblem(getOptions());
+    if (p) { mol = p.mol; info = p.info; smiles = p.smiles; chosen = true; }
   } catch (e) { chosen = false; }
   if (!chosen) {
     mol = canonicalizeAcyclic({ cyclic: false, len: 5, pg: 'none', pgLocant: null, esterAlkyl: null, unsats: [], subs: [] });
@@ -1219,6 +1332,65 @@ function newMolecule() {
 
 function normalize(s) { return s.toLowerCase().replace(/[\s\-,()\[\]]/g,'').replace(/[–—]/g,''); }
 
+// Fewest single-character edits turning a into b, plus which characters of a are wrong or extra and
+// where characters are missing (missingBefore[k]: one is missing just before a[k]; k = a.length is the end).
+function editDistance(a, b) {
+  const n = a.length, m = b.length;
+  const dp = [];
+  for (let i = 0; i <= n; i++) { dp.push(new Array(m + 1).fill(0)); dp[i][0] = i; }
+  for (let j = 0; j <= m; j++) dp[0][j] = j;
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++)
+    dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  const wrong = new Set(), missingBefore = [];
+  let i = n, j = m;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && a[i - 1] === b[j - 1] && dp[i][j] === dp[i - 1][j - 1]) { i--; j--; }
+    else if (i > 0 && j > 0 && dp[i][j] === dp[i - 1][j - 1] + 1) { wrong.add(i - 1); i--; j--; }
+    else if (i > 0 && dp[i][j] === dp[i - 1][j] + 1) { wrong.add(i - 1); i--; }
+    else { missingBefore.push(i); j--; }
+  }
+  return { cost: dp[n][m], wrong, missingBefore };
+}
+
+// A wrong answer that is only a character or two away from an accepted name is usually a slip
+// ("floro" for "fluoro", a wrong locant or E/Z letter). Say so and mark the spot in what they typed,
+// so a typo doesn't look like the tool marking a right answer wrong. '' when it isn't that close.
+function nearMissHtml(input, accepted) {
+  try {
+    let typed = '';
+    const rawIndex = [];                       // rawIndex[k]: where typed[k] sits in the original input
+    for (let i = 0; i < input.length; i++) {
+      const c = input[i].toLowerCase();
+      if (/[\s\-,()\[\]–—]/.test(c)) continue;
+      typed += c;
+      for (let k = 0; k < c.length; k++) rawIndex.push(i);
+    }
+    if (typed !== normalize(input) || typed.length < 4) return '';
+    let best = null;
+    for (const target of accepted) {
+      if (Math.abs(target.length - typed.length) > 2) continue;
+      const d = editDistance(typed, target);
+      if (!best || d.cost < best.cost) best = d;
+    }
+    const limit = typed.length >= 8 ? 2 : 1;
+    if (!best || best.cost === 0 || best.cost > limit) return '';
+    const wrongRaw = new Set([...best.wrong].map(k => rawIndex[k]));
+    const gapsBefore = {};                     // raw index -> number of missing characters just before it
+    for (const k of best.missingBefore) {
+      const r = k < rawIndex.length ? rawIndex[k] : input.length;
+      gapsBefore[r] = (gapsBefore[r] || 0) + 1;
+    }
+    let marked = '';
+    for (let r = 0; r <= input.length; r++) {
+      for (let g = 0; g < (gapsBefore[r] || 0); g++) marked += '<mark class="nm-gap" title="a character is missing here">_</mark>';
+      if (r < input.length) marked += wrongRaw.has(r) ? '<mark>' + escapeHtml(input[r]) + '</mark>' : escapeHtml(input[r]);
+    }
+    const howMany = best.cost === 1 ? 'one character' : 'two characters';
+    return '<small class="near-miss">You\'re ' + howMany + ' away from an accepted name. Check the highlighted spot: ' +
+      '<span class="nm-typed">' + marked + '</span></small>';
+  } catch (e) { return ''; }
+}
+
 function checkAnswer() {
   if (!currentNameInfo || answered) return;
   const input = document.getElementById('answerInput').value.trim();
@@ -1232,9 +1404,11 @@ function checkAnswer() {
   if (correct) { fb.className='feedback correct'; fb.innerHTML='Correct!'; }
   else {
     fb.className='feedback wrong';
-    fb.innerHTML='Not quite. <small>Correct name: <strong>'+escapeHtml(currentNameInfo.canonical)+'</strong></small>'+
-      '<details><summary>Other accepted forms</summary><div class="accept-list">'+
-      Array.from(currentNameInfo.accepted).map(escapeHtml).join('<br>')+'</div></details>'+
+    const others = (currentNameInfo.shown || Array.from(currentNameInfo.accepted))
+      .filter(f => normalize(f) !== normalize(currentNameInfo.canonical));
+    fb.innerHTML='Not quite. '+nearMissHtml(input, currentNameInfo.accepted)+'<small>Correct name: <strong>'+escapeHtml(currentNameInfo.canonical)+'</strong></small>'+
+      (others.length ? '<details><summary>Other accepted forms</summary><div class="accept-list">'+
+        others.map(escapeHtml).join('<br>')+'</div></details>' : '')+
       reportLinkHtml('answer', 'Think the tool got this wrong? Report it');
   }
 }
@@ -1259,24 +1433,53 @@ document.getElementById('answerInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { if (answered) newMolecule(); else checkAnswer(); }
 });
 
-// The "Carboxylic Acid Derivatives" dropdown bundles these toggles under one master checkbox.
-const DERIV_IDS  = ['opt-acid','opt-ester','opt-acidchloride','opt-anhydride','opt-amide','opt-imine','opt-enamine'];
-const OTHER_FG_IDS = ['opt-nitrile','opt-aldehyde','opt-ketone','opt-alcohol','opt-amine','opt-alkene','opt-alkyne','opt-ring','opt-halogen'];
+// The "Carboxylic Acid Derivatives" dropdown bundles exactly the toggles inside its panel under one
+// master checkbox; "Select all" covers every group the chosen course shows.
+const DERIV_IDS  = ['opt-acidchloride','opt-acid','opt-ester','opt-anhydride','opt-aldehyde','opt-ketone','opt-amide'];
+const OTHER_FG_IDS = ['opt-nitrile','opt-alcohol','opt-amine','opt-imine','opt-enamine','opt-alkene','opt-alkyne','opt-ring','opt-halogen'];
 const FG_IDS = DERIV_IDS.concat(OTHER_FG_IDS);
 const fgEl = (id) => document.getElementById(id);
+const shownGroupIds = () => FG_IDS.filter(groupAllowed);
 function syncMasterCheckboxes() {
   fgEl('opt-deriv').checked = DERIV_IDS.every(i => fgEl(i).checked);
-  fgEl('opt-all').checked   = FG_IDS.every(i => fgEl(i).checked);
+  const shown = shownGroupIds();
+  fgEl('opt-all').checked = shown.length > 0 && shown.every(i => fgEl(i).checked);
 }
 fgEl('opt-all').addEventListener('change', function() {
-  FG_IDS.forEach(id => { fgEl(id).checked = this.checked; });
-  fgEl('opt-deriv').checked = this.checked;
+  shownGroupIds().forEach(id => { fgEl(id).checked = this.checked; });
+  syncMasterCheckboxes();
 });
 fgEl('opt-deriv').addEventListener('change', function() {
   DERIV_IDS.forEach(id => { fgEl(id).checked = this.checked; });
-  fgEl('opt-all').checked = FG_IDS.every(i => fgEl(i).checked);
+  syncMasterCheckboxes();
 });
 FG_IDS.forEach(id => { fgEl(id).addEventListener('change', syncMasterCheckboxes); });
+
+const COURSE_HINTS = {
+  orgo1: 'alkanes, rings, halogens, alcohols, alkenes and alkynes',
+  orgo2: 'everything: adds aldehydes, ketones, acids and their derivatives, nitriles, amines, imines and enamines',
+};
+// Show only the chosen course's groups. A group that gets hidden is also unticked, so nothing
+// the student can't see is ever on. The choice is remembered on this device.
+function applyCourse(course) {
+  if (course !== 'orgo2') course = 'orgo1';
+  fgEl('opt-course').value = course;
+  FG_IDS.forEach(id => {
+    const show = groupAllowed(id);
+    const label = fgEl(id).closest('label');
+    if (label) label.hidden = !show;
+    if (!show) fgEl(id).checked = false;
+  });
+  const derivRow = document.querySelector('.opts-deriv');
+  if (derivRow) derivRow.hidden = !DERIV_IDS.some(groupAllowed);
+  fgEl('courseHint').textContent = COURSE_HINTS[course];
+  syncMasterCheckboxes();
+  try { localStorage.setItem('course', course); } catch (e) {}
+}
+fgEl('opt-course').addEventListener('change', function() { applyCourse(this.value); });
+let savedCourse = null;
+try { savedCourse = localStorage.getItem('course'); } catch (e) {}
+applyCourse(savedCourse === 'orgo2' ? 'orgo2' : 'orgo1');
 
 /* -------------------- Report a problem -------------------- */
 // Everything in this section stays switched off until REPORT_ENDPOINT (top of this script) holds a URL.
@@ -1330,7 +1533,8 @@ function describeSettings(opt) {
   if (!opt) return 'unknown';
   const on = Object.keys(GROUP_LABELS).filter(k => opt[k]).map(k => GROUP_LABELS[k]);
   const level = opt.complexity ? opt.complexity.charAt(0).toUpperCase() + opt.complexity.slice(1) : 'Unknown';
-  return level + ' complexity; groups: ' + (on.length ? on.join(', ') : 'none ticked (plain alkanes)') +
+  const course = { orgo1: 'Organic Chemistry 1; ', orgo2: 'Organic Chemistry 2; ' }[opt.course] || '';
+  return course + level + ' complexity; groups: ' + (on.length ? on.join(', ') : 'none ticked (plain alkanes)') +
     '; R/S: ' + (opt.config ? 'on' : 'off');
 }
 
@@ -1667,6 +1871,41 @@ function runStereoSelfTests() {
     }
     ok(sMax <= 6, 'simple parent chains stay short (max seen ' + sMax + ')');
     ok(aMin >= 8, 'advanced parent chains run long (min seen ' + aMin + ')');
+
+    // regression (Dec 2026): CIP ranking must go sphere by sphere, so vinyl (C,C,H) outranks propyl (C,H,H)
+    const mv = { cyclic:false, len:6, pg:'halogen', pgLocant:null, esterAlkyl:null, unsats:[{type:'ene',locant:1}], subs:[{name:'chloro',locant:3}] };
+    const gv = buildGraph(mv), c3 = gv.chainIdx[3];
+    const vin = cipNode(gv, gv.chainIdx[2], c3, 1, new Set([c3]), 40), pro = cipNode(gv, gv.chainIdx[4], c3, 1, new Set([c3]), 40);
+    ok(cipCompare(vin, pro) > 0, 'vinyl outranks propyl');
+    const civ = chiralInfo(mv, gv, 3);
+    ok(civ && rsFromSmiles(civ.ranks, '@@') === 'S', 'C=C[C@@H](Cl)CCC is (S)-3-chlorohex-1-ene');
+
+    // regression: both double bonds of a conjugated diene get E/Z (they share the bond between them)
+    const md = canonicalizeAcyclic({ cyclic:false, len:7, pg:'halogen', pgLocant:null, esterAlkyl:null,
+      unsats:[{type:'ene',locant:4},{type:'ene',locant:2}], subs:[{name:'cyclohexyl',locant:1},{name:'iodo',locant:3}] });
+    const sd = computeStereoAcyclic(md, { alkene:true, config:false });
+    ok(sd.descriptors.map(d => d.locant).join(',') === '2,4', 'conjugated diene: E/Z on both double bonds');
+    ok((acyclicSmiles(md, sd).match(/[/\\]/g) || []).length === 3, 'conjugated diene SMILES shares the middle slash');
+
+    // regression: a halogen on the end carbon of a C=C makes it stereogenic (1-bromoprop-1-ene)
+    const mt = canonicalizeAcyclic({ cyclic:false, len:3, pg:'halogen', pgLocant:null, esterAlkyl:null, unsats:[{type:'ene',locant:1}], subs:[{name:'bromo',locant:1}] });
+    const stt = computeStereoAcyclic(mt, { alkene:true, config:false });
+    ok(stt.descriptors.length === 1 && stt.descriptors[0].locant === 1, '1-bromoprop-1-ene gets an E/Z descriptor');
+    const smt = acyclicSmiles(mt, stt);
+    ok(/^C\([/\\]Br\)=C[/\\]C$/.test(smt), '1-bromoprop-1-ene SMILES puts the slash on the Br branch (' + smt + ')');
+    ok((smt[2] === smt[8]) === (stt.descriptors[0].label === 'Z'), 'C(/Br)=C/C reads as (Z), C(/Br)=C\\C as (E)');
+
+    // regression: dienes keep the stem's "a" (hepta-2,4-diene) and accept the classical 2,4-heptadiene
+    const mh2 = canonicalizeAcyclic({ cyclic:false, len:7, pg:'none', pgLocant:null, esterAlkyl:null, unsats:[{type:'ene',locant:2},{type:'ene',locant:4}], subs:[] });
+    const nh2 = getNameInfo(mh2);
+    ok(nh2.canonical === 'hepta-2,4-diene', 'diene keeps the "a" (' + nh2.canonical + ')');
+    ok(nh2.accepted.has(normalize('2,4-heptadiene')) && !nh2.accepted.has(normalize('hept-2,4-diene')), 'diene accepts 2,4-heptadiene, not hept-2,4-diene');
+
+    // regression: one substituent on a plain ring takes no locant; McMurry's ring-alkene spelling is accepted
+    const nr = getNameInfo({ cyclic:true, len:6, pg:'none', pgLocant:null, unsats:[], subs:[{name:'bromo',locant:1}] });
+    ok(nr.canonical === 'bromocyclohexane' && nr.accepted.has(normalize('1-bromocyclohexane')), 'bromocyclohexane (' + nr.canonical + ')');
+    const nce = getNameInfo({ cyclic:true, len:6, pg:'none', pgLocant:null, unsats:[{type:'ene',locant:1}], subs:[{name:'methyl',locant:1}] });
+    ok(nce.accepted.has(normalize('1-methylcyclohexene')) && nce.accepted.has(normalize('1-methylcyclohex-1-ene')), '1-methylcyclohexene and 1-methylcyclohex-1-ene both accepted');
   } catch (e) { fail++; console.error('Stereo self-tests threw:', e); }
   console.log('Stereo self-tests: ' + pass + ' passed, ' + fail + ' failed.');
 }
