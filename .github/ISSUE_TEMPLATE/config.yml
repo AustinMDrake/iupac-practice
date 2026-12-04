@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: No GitHub account? Report it from inside the tool
+    url: https://austinmdrake.github.io/iupac-practice/
+    about: Open the practice tool and click "Report a problem" at the top right. No account needed.

@@ -1,0 +1,52 @@
+name: Report a problem
+description: Something in the practice tool isn't working right.
+title: "[Problem] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this! The quickest way is the **Report a problem** button inside the tool, which attaches the details for you and needs no account.
+
+        Issues on this page are **public**, so please leave out your name and student ID.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem?
+      options:
+        - The answer or name looks wrong
+        - The molecule drawing looks wrong or won't show
+        - A button or setting doesn't work
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, and what did you expect instead?
+      placeholder: "Example: I typed 3-methylhexane and it said I was wrong."
+    validations:
+      required: true
+  - type: input
+    id: smiles
+    attributes:
+      label: SMILES shown under the drawing
+      description: Optional. Copy the text after "SMILES:" under the molecule, if there was one.
+      placeholder: "CCC(C)CCCC"
+  - type: input
+    id: typed
+    attributes:
+      label: What you typed
+      description: Optional. Only if the problem is about an answer.
+  - type: dropdown
+    id: device
+    attributes:
+      label: What were you using?
+      options:
+        - Windows computer
+        - Mac
+        - Chromebook
+        - iPhone or iPad
+        - Android phone or tablet
+        - Something else or not sure
