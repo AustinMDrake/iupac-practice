@@ -1321,6 +1321,20 @@ function makeProblem(opt) {
   return null;
 }
 
+// Phones and tablets: putting the cursor in the answer box pops up the on-screen keyboard, which
+// covers the drawing (and can scroll the page down on load), so there the student taps the box instead.
+const touchScreen = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
+// After an answer is checked or revealed on a touch screen, close the keyboard and bring the
+// feedback into view (the keyboard was covering it).
+function showFeedbackOnTouch() {
+  if (!touchScreen) return;
+  document.getElementById('answerInput').blur();
+  setTimeout(() => {
+    try { document.getElementById('feedback').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+  }, 300);
+}
+
 function newMolecule() {
   let mol, smiles, info, chosen = false;
   try {
@@ -1339,7 +1353,7 @@ function newMolecule() {
   document.getElementById('answerInput').disabled = false;
   document.getElementById('submitBtn').disabled = false;
   document.getElementById('feedback').innerHTML = '';
-  document.getElementById('answerInput').focus();
+  if (!touchScreen) document.getElementById('answerInput').focus();
 }
 
 function normalize(s) { return s.toLowerCase().replace(/[\s\-,()\[\]]/g,'').replace(/[–—]/g,''); }
@@ -1423,6 +1437,7 @@ function checkAnswer() {
         others.map(escapeHtml).join('<br>')+'</div></details>' : '')+
       reportLinkHtml('answer', 'Think the tool got this wrong? Report it');
   }
+  showFeedbackOnTouch();
 }
 
 function revealAnswer() {
@@ -1434,6 +1449,7 @@ function revealAnswer() {
   fb.className='feedback info';
   fb.innerHTML='Answer: <strong>'+escapeHtml(currentNameInfo.canonical)+'</strong>'+
     reportLinkHtml('answer', 'Think the tool got this wrong? Report it');
+  showFeedbackOnTouch();
 }
 
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
