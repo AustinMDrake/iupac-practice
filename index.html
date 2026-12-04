@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IUPAC Nomenclature Practice</title>
 
 <!-- RDKit-JS molecule renderer -->
@@ -69,6 +70,10 @@
   .opts-complexity { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.6rem; padding-bottom: 0.6rem; border-bottom: 1px solid var(--border); }
   .opts-complexity select { padding: 0.3rem 0.5rem; border-radius: 6px; border: 1px solid var(--input-border); background: var(--surface); color: var(--text); font-family: inherit; font-size: 0.9rem; cursor: pointer; }
   .opts-complexity .complexity-hint { font-size: 0.8rem; color: var(--muted); }
+  /* Touch screens: iPhones zoom the whole page in when a form field under 16px is tapped, and stay zoomed. */
+  @media (max-width: 600px), (pointer: coarse) {
+    .opts-complexity select, dialog.report .fallback textarea { font-size: 16px; }
+  }
   .opts-deriv { margin-top: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
   .opts-deriv .deriv-master { display: flex; align-items: center; gap: 0.45rem; cursor: pointer; user-select: none; font-weight: 600; }
   .opts-deriv .deriv-panel { width: 100%; }
