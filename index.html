@@ -113,9 +113,9 @@
   dialog.report .choice { display: flex; align-items: center; gap: 0.6rem; min-height: 2.6rem; padding: 0.3rem 0.7rem; margin: 0.35rem 0; border: 1px solid var(--input-border); border-radius: 8px; cursor: pointer; }
   dialog.report .choice:has(input:checked) { border-color: var(--focus-color); box-shadow: inset 0 0 0 1px var(--focus-color); }
   dialog.report input[type="radio"], dialog.report input[type="checkbox"] { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: #662549; flex: none; cursor: pointer; }
-  dialog.report textarea, dialog.report input[type="email"] { display: block; width: 100%; box-sizing: border-box; padding: 0.65rem 0.8rem; border: 1px solid var(--input-border); border-radius: 8px; font: inherit; font-size: 1rem; background: var(--surface); color: var(--text); }
+  dialog.report textarea { display: block; width: 100%; box-sizing: border-box; padding: 0.65rem 0.8rem; border: 1px solid var(--input-border); border-radius: 8px; font: inherit; font-size: 1rem; background: var(--surface); color: var(--text); }
   dialog.report textarea { min-height: 6.5rem; resize: vertical; }
-  dialog.report textarea[aria-invalid="true"], dialog.report input[aria-invalid="true"] { border: 2px solid var(--feedback-wrong-text); }
+  dialog.report textarea[aria-invalid="true"] { border: 2px solid var(--feedback-wrong-text); }
   dialog.report :is(textarea, input, button, a, summary):focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
   dialog.report .hint { font-size: 0.85rem; color: var(--muted); font-weight: 400; }
   dialog.report .field-error { color: var(--feedback-wrong-text); font-size: 0.9rem; font-weight: 600; margin: 0.3rem 0 0; }
@@ -239,14 +239,11 @@
       </label>
       <details>
         <summary>See exactly what gets sent</summary>
-        <p class="hint">The kind of problem, what you wrote, your email if you add one, and:</p>
+        <p class="hint">The kind of problem, what you wrote, and:</p>
         <dl class="sent-details" id="reportPreview"></dl>
       </details>
 
-      <label class="field-label" for="reportEmail">Your email <span class="hint">(optional, only if you'd like a reply)</span></label>
-      <input type="email" id="reportEmail" maxlength="200" autocomplete="email" aria-describedby="reportEmailError">
-      <p id="reportEmailError" class="field-error" hidden>That email address doesn't look right. Fix it or leave the box empty.</p>
-      <p class="hint">Please don't type your student ID number. Your score is never sent.</p>
+      <p class="hint">Reports are anonymous. Please don't type your name or student ID. Your score is never sent.</p>
 
       <div class="hp" aria-hidden="true"><label>Leave this box empty <input type="text" id="reportHp" tabindex="-1" autocomplete="off"></label></div>
     </div>
@@ -1387,13 +1384,13 @@ function collectReportContext(includeWork) {
   return ctx;
 }
 
-function buildReportPayload(desc, contact) {
+// Reports are anonymous: the form asks for no name or email, and none is added here.
+function buildReportPayload(desc) {
   const includeWork = !!currentNameInfo && rEl('reportAttach').checked;
   const kind = document.querySelector('#reportForm input[name="category"]:checked');
   return {
     category: kind ? kind.value : 'other',
     description: desc.slice(0, 2000),
-    contact: contact.slice(0, 200),
     context: collectReportContext(includeWork),
     hp: rEl('reportHp').value,                 // hidden field: only bots fill it in
     elapsedMs: Date.now() - reportOpenedAt     // bots submit instantly; people don't
@@ -1406,14 +1403,13 @@ function reportAsText(p) {
     'Kind of problem: ' + (REPORT_KINDS[p.category] || REPORT_KINDS.other),
     'What happened: ' + (p.description || '(not filled in)')
   ];
-  if (p.contact) lines.push('Reply to: ' + p.contact);
   lines.push('', 'Details:');
   for (const f of REPORT_FIELDS) if (p.context[f.key] != null) lines.push(f.label + ': ' + p.context[f.key]);
   return lines.join('\n');
 }
 
 function currentReportText() {
-  return reportAsText(buildReportPayload(rEl('reportText').value.trim(), rEl('reportEmail').value.trim()));
+  return reportAsText(buildReportPayload(rEl('reportText').value.trim()));
 }
 
 function mailtoHref(text) {
@@ -1475,7 +1471,6 @@ function openReport(kind) {
   }
   rEl('reportAttachRow').hidden = !currentNameInfo;
   setFieldError(rEl('reportText'), 'reportTextError', false);
-  setFieldError(rEl('reportEmail'), 'reportEmailError', false);
   rEl('reportCopyText').hidden = true;
   setReportView('form');
   updateReportPreview();
@@ -1525,15 +1520,11 @@ async function sendReport(payload) {
 async function submitReport(e) {
   e.preventDefault();
   if (reportSending) return;
-  const text = rEl('reportText'), email = rEl('reportEmail');
-  const desc = text.value.trim(), contact = email.value.trim();
-  const badDesc = !desc;
-  const badEmail = !!contact && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact);
-  setFieldError(text, 'reportTextError', badDesc);
-  setFieldError(email, 'reportEmailError', badEmail);
-  if (badDesc) { text.focus(); return; }
-  if (badEmail) { email.focus(); return; }
-  const payload = buildReportPayload(desc, contact);
+  const text = rEl('reportText');
+  const desc = text.value.trim();
+  setFieldError(text, 'reportTextError', !desc);
+  if (!desc) { text.focus(); return; }
+  const payload = buildReportPayload(desc);
   setReportView('sending');
   // The relay ignores reports sent within a second of opening the form (that's how bots behave),
   // so a very quick person just waits a moment here instead of having their report dropped.
@@ -1542,7 +1533,7 @@ async function submitReport(e) {
   payload.elapsedMs = Date.now() - reportOpenedAt;
   try {
     const data = await sendReport(payload);
-    text.value = ''; email.value = ''; reportOpenedAt = 0;
+    text.value = ''; reportOpenedAt = 0;
     setReportView('done', data.id);
     rEl('reportCancel').focus();
   } catch (err) {
@@ -1577,7 +1568,6 @@ if (reportingOn()) {
   rEl('reportCancel').addEventListener('click', closeReport);
   rEl('reportAttach').addEventListener('change', updateReportPreview);
   rEl('reportText').addEventListener('input', () => setFieldError(rEl('reportText'), 'reportTextError', false));
-  rEl('reportEmail').addEventListener('input', () => setFieldError(rEl('reportEmail'), 'reportEmailError', false));
   rEl('reportCopy').addEventListener('click', copyReport);
   rEl('reportMailto').addEventListener('click', function () { this.href = mailtoHref(currentReportText()); });
   rEl('reportDialog').addEventListener('close', onReportClosed);

@@ -71,8 +71,6 @@ Issues are easier to track than emails: you can label them, comment on them and 
    Click **Save script properties**. No need to redeploy: the script reads these each time.
 4. Run **sendTestReport** again. An issue should appear in the reports repository, and the email will link to it.
 
-The reporter's email address is never put in an issue; it only appears in the email to you, as the Reply-To.
-
 ## Later
 
 - **You edited `Code.gs`:** **Deploy** → **Manage deployments** → pencil icon → **Version: New version** → **Deploy**. The URL stays the same. (A *new deployment* would give you a new URL, and you'd have to update `index.html` again.)
@@ -82,9 +80,9 @@ The reporter's email address is never put in an issue; it only appears in the em
 
 ## What a report contains
 
-- The kind of problem and what the person wrote, plus their email address only if they typed one.
+- The kind of problem and what the person wrote. Reports are anonymous: the form asks for no name or email (and the script ignores one if it's sent), so a report identifies someone only if they type identifying details into it.
 - If they leave **"Include the molecule I was working on"** ticked: the molecule (SMILES), the tool's name for it, what they typed, whether it was marked right or wrong, their settings, and the names the tool accepts.
 - Always: page version, browser and device type, window size, whether the drawing library loaded, dark mode on or off, and any recent page errors.
-- Never: their name (unless they type it), their score, or anything else from their computer.
+- Never: their name or email (unless they type it into the description), their score, or anything else from their computer.
 
 People can see all of this before sending, under **"See exactly what gets sent"** in the form.

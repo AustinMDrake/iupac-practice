@@ -2,8 +2,9 @@
  * Problem-report relay for the IUPAC Nomenclature Practice tool
  * --------------------------------------------------------------
  * The tool's "Report a problem" form sends reports to this Google Apps Script, which:
- *   1. emails each report to you (Reply-To is set to the reporter, if they left an email), and
+ *   1. emails each report to you, and
  *   2. optionally files it as an issue in a GitHub repository (SETUP.md, step 6).
+ * Reports are anonymous: the form asks for no name or email, and this script ignores any it is sent.
  *
  * The only line you need to edit is NOTIFY_EMAIL. A GitHub token, if you use one, goes in
  * Project Settings > Script properties, never in this file.
@@ -71,7 +72,6 @@ function doPost(e) {
     if (!takeRateLimitSlot_()) return reply_({ ok: false, error: 'busy' });
 
     const kind = Object.prototype.hasOwnProperty.call(KINDS, report.category) ? report.category : 'other';
-    const contact = cleanEmail_(report.contact);
     const ctx = (report.context && typeof report.context === 'object') ? report.context : {};
     const id = makeId_();
 
@@ -79,7 +79,7 @@ function doPost(e) {
     const issueUrl = fileGitHubIssue_(id, kind, description, ctx);   // optional; never throws
     if (issueUrl) delivered = true;
     try {
-      sendEmail_(id, kind, description, contact, ctx, issueUrl);
+      sendEmail_(id, kind, description, ctx, issueUrl);
       delivered = true;
     } catch (err) {
       console.error('Email not sent: ' + err);
@@ -98,7 +98,6 @@ function sendTestReport() {
   const result = doPost({ postData: { contents: JSON.stringify({
     category: 'answer',
     description: 'Test report sent from the Apps Script editor. You can delete this.',
-    contact: '',
     elapsedMs: 5000,
     context: {
       version: 'test', browser: 'Apps Script editor', drawing: 'loaded',
@@ -110,16 +109,15 @@ function sendTestReport() {
 
 /* ---------------- helpers ---------------- */
 
-function sendEmail_(id, kind, description, contact, ctx, issueUrl) {
+function sendEmail_(id, kind, description, ctx, issueUrl) {
   const to = NOTIFY_EMAIL || Session.getEffectiveUser().getEmail();
   const work = detailLines_(WORK_FIELDS, ctx);
   const tech = detailLines_(TECH_FIELDS, ctx);
   const lines = [
-    'New problem report from the IUPAC Nomenclature Practice tool.',
+    'New problem report from the IUPAC Nomenclature Practice tool (anonymous).',
     '',
     'Report: ' + id,
-    'Kind of problem: ' + KINDS[kind],
-    'Reply to: ' + (contact || 'no email given')
+    'Kind of problem: ' + KINDS[kind]
   ];
   if (issueUrl) lines.push('GitHub issue: ' + issueUrl);
   lines.push(
@@ -133,14 +131,12 @@ function sendEmail_(id, kind, description, contact, ctx, issueUrl) {
     '--- Technical details ---',
     tech.length ? tech.join('\n') : '(none)'
   );
-  const message = {
+  MailApp.sendEmail({
     to: to,
     subject: '[IUPAC tool] ' + KINDS[kind] + ' (' + id + ')',
     body: lines.join('\n'),
     name: 'IUPAC practice tool'
-  };
-  if (contact) message.replyTo = contact;
-  MailApp.sendEmail(message);
+  });
 }
 
 function fileGitHubIssue_(id, kind, description, ctx) {
@@ -152,7 +148,6 @@ function fileGitHubIssue_(id, kind, description, ctx) {
     console.warn('GITHUB_REPO should look like owner/name, for example AustinMDrake/iupac-practice-reports');
     return null;
   }
-  // The reporter's email address is deliberately left out of the issue.
   const work = detailLines_(WORK_FIELDS, ctx);
   const tech = detailLines_(TECH_FIELDS, ctx);
   const body = [
@@ -212,11 +207,6 @@ function clean_(value, max) {
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .trim()
     .slice(0, max);
-}
-
-function cleanEmail_(value) {
-  const v = clean_(value, 200);
-  return /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+$/.test(v) ? v : '';
 }
 
 function oneLine_(text, max) {
