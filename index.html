@@ -97,12 +97,51 @@
   details summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
   .accept-list { font-family: ui-monospace, monospace; font-size: 0.85rem; color: var(--code-text); background: var(--code-bg); padding: 0.5rem; border-radius: 6px; margin-top: 0.4rem; }
   .topbar { display: flex; justify-content: flex-end; gap: 0.5rem; }
+
+  /* ── Report a problem ── */
+  #reportOpen[hidden], .report [hidden] { display: none !important; }
+  .report-link-row { margin-top: 0.6rem; }
+  button.report-link { background: none; border: none; padding: 0.2rem 0; color: inherit; font: inherit; font-size: 0.9rem; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  button.report-link:hover { filter: none; text-decoration-thickness: 2px; }
+  dialog.report { width: min(560px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; box-sizing: border-box; border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem 1.25rem 1rem; background: var(--surface); color: var(--text); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+  dialog.report::backdrop { background: rgba(0,0,0,0.5); }
+  dialog.report h3 { margin: 0 0 0.3rem; font-size: 1.25rem; }
+  dialog.report p { margin: 0.35rem 0; }
+  dialog.report fieldset { border: none; padding: 0; margin: 0.9rem 0 0; min-width: 0; }
+  dialog.report legend, dialog.report .field-label { display: block; font-weight: 600; padding: 0; margin: 0 0 0.35rem; }
+  dialog.report .field-label { margin-top: 1rem; }
+  dialog.report .choice { display: flex; align-items: center; gap: 0.6rem; min-height: 2.6rem; padding: 0.3rem 0.7rem; margin: 0.35rem 0; border: 1px solid var(--input-border); border-radius: 8px; cursor: pointer; }
+  dialog.report .choice:has(input:checked) { border-color: var(--focus-color); box-shadow: inset 0 0 0 1px var(--focus-color); }
+  dialog.report input[type="radio"], dialog.report input[type="checkbox"] { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: #662549; flex: none; cursor: pointer; }
+  dialog.report textarea, dialog.report input[type="email"] { display: block; width: 100%; box-sizing: border-box; padding: 0.65rem 0.8rem; border: 1px solid var(--input-border); border-radius: 8px; font: inherit; font-size: 1rem; background: var(--surface); color: var(--text); }
+  dialog.report textarea { min-height: 6.5rem; resize: vertical; }
+  dialog.report textarea[aria-invalid="true"], dialog.report input[aria-invalid="true"] { border: 2px solid var(--feedback-wrong-text); }
+  dialog.report :is(textarea, input, button, a, summary):focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+  dialog.report .hint { font-size: 0.85rem; color: var(--muted); font-weight: 400; }
+  dialog.report .field-error { color: var(--feedback-wrong-text); font-size: 0.9rem; font-weight: 600; margin: 0.3rem 0 0; }
+  dialog.report .attach { display: flex; align-items: flex-start; gap: 0.6rem; margin-top: 1rem; cursor: pointer; }
+  dialog.report .attach input { margin-top: 0.15rem; }
+  dialog.report details { margin-top: 0.4rem; }
+  dialog.report .sent-details { margin: 0.4rem 0 0; padding: 0.6rem 0.8rem; border-radius: 8px; font-size: 0.85rem; background: var(--code-bg); color: var(--code-text); }
+  dialog.report .sent-details dt { font-weight: 600; }
+  dialog.report .sent-details dd { margin: 0 0 0.4rem; overflow-wrap: anywhere; }
+  dialog.report .status { margin-top: 1rem; padding: 0.75rem 0.9rem; border-radius: 8px; font-weight: 600; white-space: pre-line; background: var(--feedback-info-bg); color: var(--feedback-info-text); }
+  dialog.report .status.ok { background: var(--feedback-correct-bg); color: var(--feedback-correct-text); }
+  dialog.report .status.err { background: var(--feedback-wrong-bg); color: var(--feedback-wrong-text); }
+  dialog.report .fallback { margin-top: 0.75rem; }
+  dialog.report .fallback-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+  dialog.report a.button { display: inline-flex; align-items: center; background: #1d1a39; color: #fff; text-decoration: none; padding: 0.6rem 1.1rem; border-radius: 8px; font-weight: 600; font-size: 0.95rem; min-height: 2.75rem; box-sizing: border-box; }
+  dialog.report .fallback textarea { margin-top: 0.5rem; min-height: 8rem; font-family: ui-monospace, monospace; font-size: 0.8rem; }
+  dialog.report .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-top: 1.1rem; }
+  dialog.report .actions button, dialog.report .fallback-buttons button { min-height: 2.75rem; }
+  dialog.report .hp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
 </style>
 </head>
 <body>
 <h1 class="shadow">IUPAC Nomenclature Practice</h1>
 
 <div class="topbar"; style="text-align:right; margin-bottom: 0.5rem;">
+  <button id="reportOpen" class="secondary" type="button" style="font-size:0.85rem; padding:0.4rem 0.9rem;" hidden>Report a problem</button>
   <button id="themeToggle" class="secondary" style="font-size:0.85rem; padding:0.4rem 0.9rem;">
     🌙 Dark
   </button>
@@ -174,8 +213,94 @@
 
 <div id="feedback"></div>
 
+<!-- Report a problem: only appears when REPORT_ENDPOINT (top of the script) is filled in. -->
+<dialog id="reportDialog" class="report" aria-labelledby="reportTitle">
+  <form id="reportForm" novalidate>
+    <h3 id="reportTitle">Report a problem</h3>
+    <p class="hint">Tell us what went wrong so it can be fixed. No account or sign-in needed. Reports are only used to fix this tool.</p>
+
+    <div id="reportFields">
+      <fieldset>
+        <legend>What kind of problem?</legend>
+        <label class="choice"><input type="radio" name="category" value="answer"> The answer or name looks wrong</label>
+        <label class="choice"><input type="radio" name="category" value="drawing"> The molecule drawing looks wrong or won't show</label>
+        <label class="choice"><input type="radio" name="category" value="controls"> A button or setting doesn't work</label>
+        <label class="choice"><input type="radio" name="category" value="other" checked> Something else</label>
+      </fieldset>
+
+      <label class="field-label" for="reportText">What happened? <span class="hint">(required)</span></label>
+      <textarea id="reportText" maxlength="2000" aria-describedby="reportTextError"
+        placeholder="Example: I typed 3-methylhexane and it said I was wrong."></textarea>
+      <p id="reportTextError" class="field-error" hidden>Please write a few words about what went wrong.</p>
+
+      <label class="attach" id="reportAttachRow">
+        <input type="checkbox" id="reportAttach" checked>
+        <span>Include the molecule I was working on and my answer <span class="hint">(helps get it fixed faster)</span></span>
+      </label>
+      <details>
+        <summary>See exactly what gets sent</summary>
+        <p class="hint">The kind of problem, what you wrote, your email if you add one, and:</p>
+        <dl class="sent-details" id="reportPreview"></dl>
+      </details>
+
+      <label class="field-label" for="reportEmail">Your email <span class="hint">(optional, only if you'd like a reply)</span></label>
+      <input type="email" id="reportEmail" maxlength="200" autocomplete="email" aria-describedby="reportEmailError">
+      <p id="reportEmailError" class="field-error" hidden>That email address doesn't look right. Fix it or leave the box empty.</p>
+      <p class="hint">Please don't type your student ID number. Your score is never sent.</p>
+
+      <div class="hp" aria-hidden="true"><label>Leave this box empty <input type="text" id="reportHp" tabindex="-1" autocomplete="off"></label></div>
+    </div>
+
+    <div id="reportStatus" class="status" role="status" aria-live="polite" hidden></div>
+
+    <div id="reportFallback" class="fallback" hidden>
+      <p id="reportFallbackMsg"></p>
+      <div class="fallback-buttons">
+        <a id="reportMailto" class="button" href="#">Open in my email app</a>
+        <button type="button" id="reportCopy" class="secondary">Copy the report</button>
+      </div>
+      <textarea id="reportCopyText" readonly aria-label="Report text to copy" hidden></textarea>
+    </div>
+
+    <div class="actions">
+      <button type="button" id="reportCancel" class="secondary">Cancel</button>
+      <button type="submit" id="reportSend">Send report</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
 "use strict";
+
+// ── Report a problem: settings ────────────────────────────────
+// Reports travel to a small Google Apps Script that emails them to you (setup steps:
+// bug-report-relay/SETUP.md). Paste that script's web-app URL (it ends in /exec) between
+// the quotes to turn reporting ON. Leave it empty to keep reporting OFF: the button stays
+// hidden and the page never sends a report anywhere.
+const REPORT_ENDPOINT = '';
+// Shown only if a report can't be sent, so the person can email it instead.
+// (Split up so spam bots that scan GitHub don't harvest it.)
+const REPORT_EMAIL = 'a_drake3' + '@' + 'mail.fhsu.edu';
+// Change this date whenever you edit the page, so reports say which version someone had.
+const TOOL_VERSION = '2026-12-03';
+
+// Keep the last few page errors so a report can include them (people can't open the console).
+const recentErrors = [];
+function rememberError(msg) {
+  msg = String(msg || '').slice(0, 300);
+  if (!msg || recentErrors.includes(msg)) return;
+  recentErrors.push(msg);
+  if (recentErrors.length > 5) recentErrors.shift();
+}
+window.addEventListener('error', (e) => {
+  const t = e.target;
+  if (t && t !== window && (t.src || t.href)) rememberError('Could not load ' + (t.src || t.href));
+  else rememberError((e.message || 'Error') + (e.lineno ? ' (line ' + e.lineno + ')' : ''));
+}, true);
+window.addEventListener('unhandledrejection', (e) => {
+  rememberError('Unhandled: ' + ((e.reason && e.reason.message) || e.reason));
+});
+// ─────────────────────────────────────────────────────────────
 
 // ── Dark mode toggle ──────────────────────────────────────────
 const themeToggle = document.getElementById('themeToggle');
@@ -989,15 +1114,20 @@ function getNameInfo(mol) { return mol.cyclic ? cyclicName(mol) : acyclicName(mo
 /* -------------------- Rendering & UI -------------------- */
 
 let _rdkit = null;
+let rdkitError = null;   // why the drawing library failed to start, if it did (for problem reports)
 if (typeof initRDKitModule === 'function') {
   initRDKitModule({ locateFile: (f) => 'https://unpkg.com/@rdkit/rdkit@2026.9.2/dist/' + f })
-    .then(m => { _rdkit = m; }).catch(() => {});
+    .then(m => { _rdkit = m; }).catch((err) => { rdkitError = String((err && err.message) || err); });
 }
 
 let currentMolecule = null;
 let currentNameInfo = null;
 let answered = false;
 let stats = { correct: 0, total: 0 };
+// Remembered only so a problem report can say what was on screen.
+let currentSmiles = '';
+let currentOptions = null;
+let lastAttempt = null;   // { typed, result } for the molecule on screen
 
 function getOptions() {
   return {
@@ -1038,7 +1168,8 @@ function smilesLooksValid(s) {
 
 function renderMolecule(smiles) {
   const box = document.getElementById('moleculeBox');
-  const fallback = '<span style="color:#94a3b8">Structure preview unavailable — use the SMILES string below.</span>';
+  const fallback = '<div><span style="color:#94a3b8">Structure preview unavailable — use the SMILES string below.</span>' +
+    reportLinkHtml('drawing', 'Report this problem') + '</div>';
   if (!_rdkit) { box.innerHTML = fallback; return; }
   try {
     const mol = _rdkit.get_mol(smiles);
@@ -1079,6 +1210,7 @@ function newMolecule() {
     info = getNameInfo(mol); smiles = moleculeToSmiles(mol);
   }
   currentMolecule = mol; currentNameInfo = info; answered = false;
+  currentSmiles = smiles; currentOptions = getOptions(); lastAttempt = null;
   renderMolecule(smiles);
   document.getElementById('smilesRow').textContent = 'SMILES: ' + smiles;
   document.getElementById('answerInput').value = '';
@@ -1096,6 +1228,7 @@ function checkAnswer() {
   if (!input) return;
   const correct = currentNameInfo.accepted.has(normalize(input));
   stats.total++; if (correct) stats.correct++; answered = true;
+  lastAttempt = { typed: input, result: correct ? 'marked correct' : 'marked wrong' };
   document.getElementById('correctCount').textContent = stats.correct;
   document.getElementById('totalCount').textContent = stats.total;
   const fb = document.getElementById('feedback');
@@ -1104,16 +1237,20 @@ function checkAnswer() {
     fb.className='feedback wrong';
     fb.innerHTML='Not quite. <small>Correct name: <strong>'+escapeHtml(currentNameInfo.canonical)+'</strong></small>'+
       '<details><summary>Other accepted forms</summary><div class="accept-list">'+
-      Array.from(currentNameInfo.accepted).map(escapeHtml).join('<br>')+'</div></details>';
+      Array.from(currentNameInfo.accepted).map(escapeHtml).join('<br>')+'</div></details>'+
+      reportLinkHtml('answer', 'Think the tool got this wrong? Report it');
   }
 }
 
 function revealAnswer() {
   if (!currentNameInfo) return;
+  if (!lastAttempt) lastAttempt = { typed: '', result: 'answer revealed without a guess' };
+  else if (lastAttempt.result.indexOf('revealed') === -1) lastAttempt.result += ', then answer revealed';
   if (!answered) { stats.total++; answered=true; document.getElementById('totalCount').textContent=stats.total; }
   const fb = document.getElementById('feedback');
   fb.className='feedback info';
-  fb.innerHTML='Answer: <strong>'+escapeHtml(currentNameInfo.canonical)+'</strong>';
+  fb.innerHTML='Answer: <strong>'+escapeHtml(currentNameInfo.canonical)+'</strong>'+
+    reportLinkHtml('answer', 'Think the tool got this wrong? Report it');
 }
 
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -1143,6 +1280,313 @@ fgEl('opt-deriv').addEventListener('change', function() {
   fgEl('opt-all').checked = FG_IDS.every(i => fgEl(i).checked);
 });
 FG_IDS.forEach(id => { fgEl(id).addEventListener('change', syncMasterCheckboxes); });
+
+/* -------------------- Report a problem -------------------- */
+// Everything in this section stays switched off until REPORT_ENDPOINT (top of this script) holds a URL.
+function reportingOn() { return /^https:\/\/\S+$/.test(REPORT_ENDPOINT); }
+
+const REPORT_KINDS = {
+  answer:   'The answer or name looks wrong',
+  drawing:  "The molecule drawing looks wrong or won't show",
+  controls: "A button or setting doesn't work",
+  other:    'Something else'
+};
+// What a report carries besides the person's own words, in display order. "work" items are only
+// sent when the "Include the molecule I was working on" box is ticked. Scores are never sent.
+const REPORT_FIELDS = [
+  { key: 'smiles',     label: 'Molecule (SMILES)',                    work: true },
+  { key: 'toolAnswer', label: "The tool's answer",                    work: true },
+  { key: 'typed',      label: 'What you typed',                       work: true },
+  { key: 'result',     label: 'Result',                               work: true },
+  { key: 'settings',   label: 'Your settings',                        work: true },
+  { key: 'accepted',   label: 'Names the tool accepts',               work: true },
+  { key: 'model',      label: 'Molecule details (for the developer)', work: true },
+  { key: 'version',    label: 'Page version' },
+  { key: 'page',       label: 'Page address' },
+  { key: 'browser',    label: 'Browser and device' },
+  { key: 'userAgent',  label: 'Browser details' },
+  { key: 'screen',     label: 'Window size' },
+  { key: 'drawing',    label: 'Drawing library' },
+  { key: 'theme',      label: 'Dark mode' },
+  { key: 'errors',     label: 'Recent page errors' }
+];
+const GROUP_LABELS = {
+  acidchloride: 'acid chlorides', acid: 'carboxylic acids', ester: 'esters', anhydride: 'anhydrides',
+  aldehyde: 'aldehydes', ketone: 'ketones', amide: 'amides', nitrile: 'nitriles', alcohol: 'alcohols',
+  amine: 'amines', imine: 'imines', enamine: 'enamines', alkene: 'alkenes', alkyne: 'alkynes',
+  ring: 'rings', halogen: 'halogens'
+};
+
+let reportOpenedAt = 0;
+let reportOpener = null;
+let reportSending = false;
+const rEl = (id) => document.getElementById(id);
+
+// The small "Report it" links shown under an answer and in the drawing box. Empty when reporting is off.
+function reportLinkHtml(kind, text) {
+  if (!reportingOn()) return '';
+  return '<div class="report-link-row"><button type="button" class="report-link" data-report="' + kind + '">' +
+    escapeHtml(text) + '</button></div>';
+}
+
+function describeSettings(opt) {
+  if (!opt) return 'unknown';
+  const on = Object.keys(GROUP_LABELS).filter(k => opt[k]).map(k => GROUP_LABELS[k]);
+  const level = opt.complexity ? opt.complexity.charAt(0).toUpperCase() + opt.complexity.slice(1) : 'Unknown';
+  return level + ' complexity; groups: ' + (on.length ? on.join(', ') : 'none ticked (plain alkanes)') +
+    '; R/S: ' + (opt.config ? 'on' : 'off');
+}
+
+function describeBrowser() {
+  const ua = navigator.userAgent || '';
+  let b = 'Unknown browser';
+  if (/Edg\//.test(ua)) b = 'Edge';
+  else if (/OPR\//.test(ua)) b = 'Opera';
+  else if (/Firefox\/|FxiOS\//.test(ua)) b = 'Firefox';
+  else if (/Chrome\/|CriOS\//.test(ua)) b = 'Chrome';
+  else if (/Safari\//.test(ua)) b = 'Safari';
+  let os = 'unknown device';
+  if (/iPhone/.test(ua)) os = 'iPhone';
+  else if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) os = 'iPad';
+  else if (/Android/.test(ua)) os = 'Android';
+  else if (/CrOS/.test(ua)) os = 'Chromebook';
+  else if (/Windows/.test(ua)) os = 'Windows';
+  else if (/Macintosh|Mac OS X/.test(ua)) os = 'Mac';
+  else if (/Linux/.test(ua)) os = 'Linux';
+  return b + ' on ' + os;
+}
+
+function describeDrawing() {
+  if (_rdkit) return 'loaded';
+  if (typeof initRDKitModule !== 'function') return 'did not load (the drawing library file was blocked or could not be downloaded)';
+  return rdkitError ? 'failed to start: ' + rdkitError : 'still loading, or failed to start';
+}
+
+function collectReportContext(includeWork) {
+  const ctx = {
+    version: TOOL_VERSION,
+    page: location.href.split(/[?#]/)[0],
+    browser: describeBrowser(),
+    userAgent: navigator.userAgent || 'unknown',
+    screen: window.innerWidth + ' × ' + window.innerHeight,
+    drawing: describeDrawing(),
+    theme: document.documentElement.dataset.theme === 'dark' ? 'on' : 'off',
+    errors: recentErrors.length ? recentErrors.join(' | ') : 'none'
+  };
+  if (includeWork && currentNameInfo) {
+    const pending = rEl('answerInput').value.trim();
+    ctx.smiles = currentSmiles || 'none';
+    ctx.toolAnswer = currentNameInfo.canonical;
+    ctx.typed = (lastAttempt && lastAttempt.typed) ? lastAttempt.typed
+      : (pending ? pending + ' (typed but not submitted)' : '(nothing typed)');
+    ctx.result = lastAttempt ? lastAttempt.result : 'not answered yet';
+    ctx.settings = describeSettings(currentOptions);
+    ctx.accepted = Array.from(currentNameInfo.accepted).join(', ');
+    ctx.model = JSON.stringify(currentMolecule);
+  }
+  return ctx;
+}
+
+function buildReportPayload(desc, contact) {
+  const includeWork = !!currentNameInfo && rEl('reportAttach').checked;
+  const kind = document.querySelector('#reportForm input[name="category"]:checked');
+  return {
+    category: kind ? kind.value : 'other',
+    description: desc.slice(0, 2000),
+    contact: contact.slice(0, 200),
+    context: collectReportContext(includeWork),
+    hp: rEl('reportHp').value,                 // hidden field: only bots fill it in
+    elapsedMs: Date.now() - reportOpenedAt     // bots submit instantly; people don't
+  };
+}
+
+function reportAsText(p) {
+  const lines = [
+    'Problem report: IUPAC Nomenclature Practice',
+    'Kind of problem: ' + (REPORT_KINDS[p.category] || REPORT_KINDS.other),
+    'What happened: ' + (p.description || '(not filled in)')
+  ];
+  if (p.contact) lines.push('Reply to: ' + p.contact);
+  lines.push('', 'Details:');
+  for (const f of REPORT_FIELDS) if (p.context[f.key] != null) lines.push(f.label + ': ' + p.context[f.key]);
+  return lines.join('\n');
+}
+
+function currentReportText() {
+  return reportAsText(buildReportPayload(rEl('reportText').value.trim(), rEl('reportEmail').value.trim()));
+}
+
+function mailtoHref(text) {
+  if (text.length > 1000) text = text.slice(0, 1000) + '\n...(shortened; use "Copy the report" for the full text)';
+  return 'mailto:' + REPORT_EMAIL + '?subject=' + encodeURIComponent('Problem report: IUPAC Nomenclature Practice') +
+    '&body=' + encodeURIComponent(text);
+}
+
+function updateReportPreview() {
+  const ctx = collectReportContext(!!currentNameInfo && rEl('reportAttach').checked);
+  const dl = rEl('reportPreview');
+  dl.textContent = '';
+  for (const f of REPORT_FIELDS) {
+    if (ctx[f.key] == null) continue;
+    const dt = document.createElement('dt'); dt.textContent = f.label;
+    const dd = document.createElement('dd'); dd.textContent = ctx[f.key];
+    dl.append(dt, dd);
+  }
+}
+
+function setFieldError(input, errorId, show) {
+  rEl(errorId).hidden = !show;
+  if (show) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+}
+
+// view: 'form' | 'sending' | 'done' | 'failed'
+function setReportView(view, info) {
+  const status = rEl('reportStatus'), send = rEl('reportSend'), cancel = rEl('reportCancel');
+  reportSending = (view === 'sending');
+  rEl('reportFields').hidden = (view === 'done');
+  rEl('reportFallback').hidden = (view !== 'failed');
+  send.hidden = (view === 'done');
+  send.disabled = reportSending;
+  cancel.disabled = reportSending;
+  send.textContent = reportSending ? 'Sending…' : (view === 'failed' ? 'Try again' : 'Send report');
+  cancel.textContent = (view === 'done') ? 'Close' : 'Cancel';
+  status.hidden = (view === 'form');
+  status.className = 'status' + (view === 'done' ? ' ok' : view === 'failed' ? ' err' : '');
+  if (view === 'sending') status.textContent = 'Sending your report…';
+  if (view === 'done') status.textContent = 'Thank you! Your report was sent.' + (info ? '\nReference: ' + info : '');
+  if (view === 'failed') status.textContent = (info === 'busy')
+    ? 'A lot of reports came in at once, so this one was turned away for now. Nothing you typed was lost.'
+    : "Sorry, your report didn't go through. Nothing you typed was lost.";
+  if (view === 'failed') {
+    const msg = rEl('reportFallbackMsg');
+    rEl('reportMailto').hidden = !REPORT_EMAIL;
+    msg.textContent = REPORT_EMAIL ? 'You can try again, or send it yourself to ' : 'You can try again, or copy the report and send it another way.';
+    if (REPORT_EMAIL) { const b = document.createElement('strong'); b.textContent = REPORT_EMAIL; msg.append(b, ':'); }
+  }
+}
+
+function openReport(kind) {
+  if (!reportingOn()) return;
+  const dlg = rEl('reportDialog');
+  reportOpener = document.activeElement;
+  if (kind && REPORT_KINDS[kind]) {
+    const radio = document.querySelector('#reportForm input[name="category"][value="' + kind + '"]');
+    if (radio) radio.checked = true;
+  }
+  rEl('reportAttachRow').hidden = !currentNameInfo;
+  setFieldError(rEl('reportText'), 'reportTextError', false);
+  setFieldError(rEl('reportEmail'), 'reportEmailError', false);
+  rEl('reportCopyText').hidden = true;
+  setReportView('form');
+  updateReportPreview();
+  // Start the clock only for a fresh report; a draft kept from earlier keeps its original start time.
+  if (!reportOpenedAt || !rEl('reportText').value.trim()) reportOpenedAt = Date.now();
+  if (typeof dlg.showModal === 'function') { if (!dlg.open) dlg.showModal(); }
+  else { dlg.setAttribute('open', ''); dlg.scrollIntoView({ block: 'center' }); }   // very old browsers
+  const first = kind ? rEl('reportText') : document.querySelector('#reportForm input[name="category"]:checked');
+  if (first) first.focus();
+}
+
+function onReportClosed() {
+  if (reportOpener && document.contains(reportOpener) && reportOpener.focus) reportOpener.focus();
+  reportOpener = null;
+}
+
+function closeReport() {
+  if (reportSending) return;
+  const dlg = rEl('reportDialog');
+  if (typeof dlg.close === 'function') { if (dlg.open) dlg.close(); }
+  else { dlg.removeAttribute('open'); onReportClosed(); }
+}
+
+async function sendReport(payload) {
+  const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
+  try {
+    const res = await fetch(REPORT_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // keeps it a "simple" request, so no CORS preflight
+      body: JSON.stringify(payload),
+      credentials: 'omit',
+      redirect: 'follow',
+      signal: ctrl ? ctrl.signal : undefined
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok || !data || data.ok !== true) {
+      const err = new Error((data && data.error) || ('HTTP ' + res.status));
+      err.code = data && data.error;
+      throw err;
+    }
+    return data;
+  } finally { if (timer) clearTimeout(timer); }
+}
+
+async function submitReport(e) {
+  e.preventDefault();
+  if (reportSending) return;
+  const text = rEl('reportText'), email = rEl('reportEmail');
+  const desc = text.value.trim(), contact = email.value.trim();
+  const badDesc = !desc;
+  const badEmail = !!contact && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact);
+  setFieldError(text, 'reportTextError', badDesc);
+  setFieldError(email, 'reportEmailError', badEmail);
+  if (badDesc) { text.focus(); return; }
+  if (badEmail) { email.focus(); return; }
+  const payload = buildReportPayload(desc, contact);
+  setReportView('sending');
+  // The relay ignores reports sent within a second of opening the form (that's how bots behave),
+  // so a very quick person just waits a moment here instead of having their report dropped.
+  const wait = 1200 - (Date.now() - reportOpenedAt);
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  payload.elapsedMs = Date.now() - reportOpenedAt;
+  try {
+    const data = await sendReport(payload);
+    text.value = ''; email.value = ''; reportOpenedAt = 0;
+    setReportView('done', data.id);
+    rEl('reportCancel').focus();
+  } catch (err) {
+    setReportView('failed', err && err.code);
+    rEl('reportSend').focus();
+  }
+}
+
+async function copyReport() {
+  const text = currentReportText();
+  const box = rEl('reportCopyText');
+  let copied = false;
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); copied = true; }
+  } catch (e) {}
+  if (!copied) {
+    box.hidden = false; box.value = text; box.focus(); box.select();
+    try { copied = document.execCommand('copy'); } catch (e) {}
+  }
+  const status = rEl('reportStatus');
+  status.hidden = false;
+  status.className = 'status';
+  status.textContent = copied
+    ? 'Copied! Paste it into an email' + (REPORT_EMAIL ? ' to ' + REPORT_EMAIL : '') + '.'
+    : 'Select all the text in the box below, copy it, and paste it into an email' + (REPORT_EMAIL ? ' to ' + REPORT_EMAIL : '') + '.';
+}
+
+if (reportingOn()) {
+  rEl('reportOpen').hidden = false;
+  rEl('reportOpen').addEventListener('click', () => openReport());
+  rEl('reportForm').addEventListener('submit', submitReport);
+  rEl('reportCancel').addEventListener('click', closeReport);
+  rEl('reportAttach').addEventListener('change', updateReportPreview);
+  rEl('reportText').addEventListener('input', () => setFieldError(rEl('reportText'), 'reportTextError', false));
+  rEl('reportEmail').addEventListener('input', () => setFieldError(rEl('reportEmail'), 'reportEmailError', false));
+  rEl('reportCopy').addEventListener('click', copyReport);
+  rEl('reportMailto').addEventListener('click', function () { this.href = mailtoHref(currentReportText()); });
+  rEl('reportDialog').addEventListener('close', onReportClosed);
+  rEl('reportDialog').addEventListener('cancel', (e) => { if (reportSending) e.preventDefault(); });
+  document.addEventListener('click', (e) => {
+    const t = (e.target && e.target.closest) ? e.target.closest('[data-report]') : null;
+    if (t) { e.preventDefault(); openReport(t.getAttribute('data-report')); }
+  });
+}
 
 /* -------------------- Self-tests (append ?selftest to the URL) -------------------- */
 function runStereoSelfTests() {
